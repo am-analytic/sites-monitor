@@ -310,7 +310,7 @@ const METRICS = {
   results:  { label: 'Поиск: найдено товаров', fmt: v => Math.round(v), axis: v => Math.round(v) },
 };
 // минимальный верх шкалы: обычные колебания не растягиваются на всю высоту графика
-for (const k of ['total', 'ttfb', 'download', 'dom', 'load']) METRICS[k].floor = 3000;
+for (const k of ['total', 'ttfb', 'download', 'dom', 'load']) METRICS[k].floor = 5000;
 for (const k of ['dns', 'connect', 'tls']) METRICS[k].floor = 500;
 
 let hours = 24, metric = 'total', targets = [], hidden = new Set(), summary = null;
