@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мониторинг сайтов</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11,11,11,0.10);
+  --wash: rgba(11,11,11,0.04);
+  --track: #eeede8;
+
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4;
+
+  --good: #0ca30c; --warning: #fab219; --critical: #d03b3b; --offline: #b5b3ab;
+  --good-text: #006300; --critical-text: #b42727;
+
+  --p1: #86b6ef; --p2: #5598e7; --p3: #2a78d6; --p4: #1c5cab; --p5: #104281;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05);
+    --track: #262624;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181;
+    --offline: #5a5955; --good-text: #0ca30c; --critical-text: #e66767;
+    --p1: #9ec5f4; --p2: #6da7ec; --p3: #3987e5; --p4: #256abf; --p5: #184f95;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05);
+  --track: #262624;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181;
+  --offline: #5a5955; --good-text: #0ca30c; --critical-text: #e66767;
+  --p1: #9ec5f4; --p2: #6da7ec; --p3: #3987e5; --p4: #256abf; --p5: #184f95;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 16px; }
+h1 { font-size: 20px; margin: 0; font-weight: 650; }
+h2 { font-size: 15px; margin: 0; font-weight: 600; }
+.sub { color: var(--ink-2); }
+.muted { color: var(--muted); }
+.spacer { flex: 1; }
+
+.overall { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; color: var(--ink-2); font: inherit; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--wash); color: var(--ink); font-weight: 600; }
+a.btn { color: var(--ink-2); text-decoration: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; background: var(--surface); }
+a.btn:hover, .seg button:hover { background: var(--wash); }
+
+.banner { display: none; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px;
+  border: 1px solid var(--critical); background: var(--surface); }
+.banner.show { display: block; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.card-h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.grid-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.section { margin-bottom: 16px; }
+
+.tile { display: flex; flex-direction: column; gap: 8px; }
+.tile.is-down { border-color: var(--critical); box-shadow: inset 0 0 0 1px var(--critical); }
+.tile-name { font-weight: 600; color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 8px; }
+.tile-name:hover { text-decoration: underline; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.hero { font-size: 28px; font-weight: 650; line-height: 1.1; }
+.hero small { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); white-space: nowrap; }
+.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.err { font-size: 12.5px; color: var(--critical-text); word-break: break-word; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.chip i { font-style: normal; width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 10px; color: #fff; }
+.chip.up i { background: var(--good); }
+.chip.degraded i { background: var(--warning); color: #0b0b0b; }
+.chip.down i { background: var(--critical); }
+.chip.offline i, .chip.blocked i, .chip.none i { background: var(--offline); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
+.legend button { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.legend button[aria-pressed="false"] { opacity: .4; }
+.legend .ln { width: 14px; height: 2px; border-radius: 2px; }
+.legend .sq { width: 10px; height: 10px; border-radius: 3px; }
+
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; min-width: 160px; }
+.tip .t { color: var(--ink-2); margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 8px; }
+.tip .r b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; padding-left: 12px; }
+
+.strips { display: grid; grid-template-columns: minmax(120px, max-content) 1fr auto; gap: 8px 12px; align-items: center; }
+.strip { display: flex; gap: 1px; height: 26px; }
+.strip span { flex: 1; border-radius: 2px; background: var(--track); min-width: 1px; }
+.strip span.up { background: var(--good); }
+.strip span.degraded { background: var(--warning); }
+.strip span.down { background: var(--critical); }
+.strip span.offline { background: var(--offline); }
+.strip span:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
+.strip-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-pct { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.axis-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); grid-column: 2; }
+
+.phases { display: grid; grid-template-columns: minmax(120px, max-content) 1fr auto; gap: 8px 12px; align-items: center; }
+.pbar { display: flex; gap: 2px; height: 18px; }
+.pbar span { border-radius: 2px; min-width: 2px; }
+.pbar span:first-child { border-radius: 4px 2px 2px 4px; }
+.pbar span:last-child { border-radius: 2px 4px 4px 2px; }
+
+.two { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 1000px) { .two { grid-template-columns: 1fr 1fr; } }
+
+.tbl-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.nowrap { white-space: nowrap; }
+select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+.empty { color: var(--muted); padding: 12px 0; }
+
+/* ширина: элементы сетки не должны раздвигаться содержимым (таблицы, полосы) */
+.card, .two > *, .grid-tiles > * { min-width: 0; }
+.grid-tiles { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+.tile-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mini { display: none; }
+.more { display: none; }
+
+/* телефон */
+@media (max-width: 640px) {
+  .wrap { padding: 14px 12px 40px; }
+  header { gap: 10px 12px; }
+  h1 { font-size: 18px; }
+  header .spacer { display: none; }
+  #updated { order: 5; width: 100%; font-size: 12.5px; }
+  .seg { order: 6; width: 100%; display: flex; }
+  .seg button { flex: 1; padding: 8px 4px; }
+  .card { padding: 14px 12px; border-radius: 10px; }
+  .grid-tiles { gap: 8px; }
+
+  /* компактная карточка: название, статус, время, uptime; детали — по нажатию */
+  .tile { gap: 6px; }
+  .tile .hero { font-size: 22px; }
+  .tile .kv, .tile .err { display: none; }
+  .tile.open .kv, .tile.open .err { display: grid; }
+  .tile.open .err { display: block; }
+  .tile-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .mini { display: block; font-size: 13px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+  .more { all: unset; display: block; color: var(--muted); font-size: 12.5px; cursor: pointer; padding: 2px 0; }
+  .more:focus-visible { outline: 2px solid var(--ink); }
+
+  .card-h { gap: 4px 10px; }
+  .card-h .spacer { display: none; }
+  #metric { width: 100%; }
+
+  .strips, .phases { grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .strip-name { grid-column: 1 / -1; margin-top: 6px; }
+  .strip, .pbar { grid-column: 1; }
+  .strip { gap: 0; height: 22px; }
+  .strip span { border-radius: 0; }
+  .axis-row { grid-column: 1; }
+
+  /* таблицы → список: строка «время · сайт · значение», под ней описание */
+  #events tr:first-child, #checks tr:first-child { display: none; }
+  #events tr, #checks tr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--grid); align-items: center; }
+  #events td, #checks td { border: 0; padding: 0; font-size: 12.5px; }
+  #events td:nth-child(2), #checks td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #events td:nth-child(4) { grid-column: 1 / -1; color: var(--ink-2); }
+  #checks td:nth-child(4), #checks td:nth-child(6) { display: none; }
+  #checks td:nth-child(5) { order: 3; }
+  #checks td:nth-child(3) { order: 4; }
+  #checks td:nth-child(7) { order: 5; grid-column: 2 / -1; color: var(--ink-2); }
+  #checks td:nth-child(7):empty { display: none; }
+  .tbl-wrap:not(.all) #events tr:nth-child(n+12),
+  .tbl-wrap:not(.all) #checks tr:nth-child(n+12) { display: none; }
+  .card .show-all { all: unset; display: block; margin-top: 10px; color: var(--ink-2); font-size: 13px; cursor: pointer; }
+  .show-all:focus-visible { outline: 2px solid var(--ink); }
+}
+.show-all { display: none; }
+</style>
+<script>window.MON_STATIC = {"base": "https://raw.githubusercontent.com/am-analytic/sites-monitor/data"};</script>
+<meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Мониторинг сайтов</h1>
+    <span class="overall" id="overall"><span class="chip none"><i>…</i></span>Загрузка…</span>
+    <span class="spacer"></span>
+    <span class="muted" id="updated"></span>
+    <div class="seg" id="range" role="group" aria-label="Период">
+      <button data-h="1">1 ч</button><button data-h="6">6 ч</button><button data-h="24">24 ч</button>
+      <button data-h="168">7 дн</button><button data-h="720">30 дн</button>
+    </div>
+    <a class="btn" id="csv" href="/export.csv?hours=24">CSV</a>
+  </header>
+
+  <div class="banner" id="stale"></div>
+
+  <div class="grid-tiles" id="tiles"></div>
+
+  <section class="card section">
+    <div class="card-h"><h2 id="chart-title">Время ответа</h2><span class="muted">среднее за интервал · только успешные проверки</span>
+      <span class="spacer"></span>
+      <select id="metric" aria-label="Показатель"></select>
+    </div>
+    <div class="legend" id="legend" style="margin-bottom:8px"></div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <section class="card section">
+    <div class="card-h"><h2>Доступность</h2><span class="muted" id="strip-note"></span>
+      <span class="spacer"></span>
+      <span class="legend">
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--good)"></span>работает</span>
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--warning)"></span>медленно / предупреждение</span>
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--critical)"></span>ошибка</span>
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--offline)"></span>нет данных: монитор без интернета или заблокирован</span>
+      </span>
+    </div>
+    <div class="strips" id="strips"></div>
+  </section>
+
+  <section class="card section">
+    <div class="card-h"><h2>Из чего складывается время ответа</h2><span class="muted">последняя проверка</span>
+      <span class="spacer"></span>
+      <span class="legend">
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--p1)"></span>DNS</span>
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--p2)"></span>TCP</span>
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--p3)"></span>TLS</span>
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--p4)"></span>Ожидание сервера</span>
+        <span style="display:inline-flex;gap:6px;align-items:center"><span class="sq" style="background:var(--p5)"></span>Загрузка</span>
+      </span>
+    </div>
+    <div class="phases" id="phases"></div>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <div class="card-h"><h2>Инциденты и события</h2></div>
+      <div class="tbl-wrap"><table id="events"></table></div>
+      <button class="show-all" type="button">Показать все ▾</button>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Последние проверки</h2><span class="spacer"></span>
+        <select id="filter"><option value="">Все сайты</option></select>
+      </div>
+      <div class="tbl-wrap"><table id="checks"></table></div>
+      <button class="show-all" type="button">Показать все ▾</button>
+    </section>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5'];
+const STATUS = {
+  up: ['✓', 'Работает'], degraded: ['!', 'Предупреждение'], down: ['✕', 'Не работает'],
+  offline: ['?', 'Нет интернета у монитора'], blocked: ['⊘', 'Монитор заблокирован защитой'], none: ['…', 'Нет данных'],
+};
+const EVENT = {
+  down: ['down', 'Упал'], up: ['up', 'Восстановлен'], degraded: ['degraded', 'Предупреждение'],
+  recovered: ['up', 'В норме'], ssl: ['degraded', 'SSL'], offline: ['offline', 'Монитор офлайн'], online: ['up', 'Монитор онлайн'],
+  blocked: ['blocked', 'Блокировка WAF'], unblocked: ['up', 'Блокировка снята'], paused: ['offline', 'Пауза мониторинга'],
+};
+
+const kb = v => v >= 1048576 ? (v / 1048576).toFixed(1) + ' МБ' : Math.round(v / 1024) + ' КБ';
+const axisMs = v => v >= 1000 ? +(v / 1000).toFixed(2) + ' с' : Math.round(v);
+const METRICS = {
+  total:    { label: 'Время ответа (HTML)', fmt: v => ms(v), axis: axisMs },
+  dom:      { label: 'Браузер: страница готова (DOMContentLoaded)', fmt: v => ms(v), axis: axisMs },
+  load:     { label: 'Браузер: полная загрузка со всеми ресурсами', fmt: v => ms(v), axis: axisMs },
+  resources:{ label: 'Браузер: запросов на странице', fmt: v => Math.round(v), axis: v => Math.round(v) },
+  failed:   { label: 'Браузер: не загрузилось ресурсов', fmt: v => +v.toFixed(1), axis: v => +v.toFixed(1) },
+  ttfb:     { label: 'Ожидание сервера (TTFB)', fmt: v => ms(v), axis: axisMs },
+  dns:      { label: 'DNS', fmt: v => ms(v), axis: axisMs },
+  connect:  { label: 'TCP-соединение', fmt: v => ms(v), axis: axisMs },
+  tls:      { label: 'TLS (SSL-рукопожатие)', fmt: v => ms(v), axis: axisMs },
+  download: { label: 'Загрузка страницы', fmt: v => ms(v), axis: axisMs },
+  size:     { label: 'Размер страницы', fmt: kb, axis: kb },
+  ssl:      { label: 'Срок SSL-сертификата, дней', fmt: v => Math.floor(v) + ' дн', axis: v => Math.round(v) },
+  results:  { label: 'Поиск: найдено товаров', fmt: v => Math.round(v), axis: v => Math.round(v) },
+};
+
+let hours = 24, metric = 'total', targets = [], hidden = new Set(), summary = null;
+try { hours = +localStorage.getItem('mon.hours') || 24; } catch (e) {}
+try { const m = localStorage.getItem('mon.metric'); if (METRICS[m]) metric = m; } catch (e) {}
+try { hidden = new Set(JSON.parse(localStorage.getItem('mon.hidden') || '[]')); } catch (e) {}
+
+const colorOf = name => `var(${SLOTS[Math.max(0, targets.indexOf(name)) % SLOTS.length]})`;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ms = v => v == null ? '—' : v >= 10000 ? (v / 1000).toFixed(1) + ' с' : Math.round(v) + ' мс';
+const pct = v => v == null ? '—' : (v >= 99.995 ? '100' : v.toFixed(v >= 99 ? 2 : 1)) + '%';
+const bytes = v => v == null ? '—' : v > 1048576 ? (v / 1048576).toFixed(1) + ' МБ' : Math.round(v / 1024) + ' КБ';
+const two = n => String(n).padStart(2, '0');
+function fmtTime(ts, withDate) {
+  const d = new Date(ts * 1000);
+  const t = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return withDate ? `${two(d.getDate())}.${two(d.getMonth() + 1)} ${t}` : t;
+}
+function fmtDur(s) {
+  s = Math.max(0, Math.round(s));
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  if (d) return `${d} дн ${h} ч`;
+  if (h) return `${h} ч ${m} мин`;
+  if (m) return `${m} мин`;
+  return `${s} с`;
+}
+const chip = (st, label) => `<span class="chip ${st}"><i aria-hidden="true">${STATUS[st][0]}</i>${esc(label ?? STATUS[st][1])}</span>`;
+
+// ---------------------------------------------------------------- тултип
+const tip = $('#tip');
+function showTip(html, x, y) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  let left = x + 14, top = y + 14;
+  if (left + r.width > innerWidth - 8) left = x - r.width - 14;
+  if (top + r.height > innerHeight - 8) top = y - r.height - 14;
+  tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, top) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+
+// ---------------------------------------------------------------- плитки
+document.querySelectorAll('.show-all').forEach(b => b.addEventListener('click', () => {
+  const all = b.previousElementSibling.classList.toggle('all');
+  b.textContent = all ? 'Свернуть ▴' : 'Показать все ▾';
+}));
+const openTiles = new Set();  // раскрытые на телефоне карточки — переживают автообновление
+$('#tiles').addEventListener('click', e => {
+  const b = e.target.closest('.more'); if (!b) return;
+  const tile = b.closest('.tile'), name = tile.dataset.name;
+  const open = tile.classList.toggle('open');
+  open ? openTiles.add(name) : openTiles.delete(name);
+  b.setAttribute('aria-expanded', open);
+  b.textContent = open ? 'Скрыть ▴' : 'Подробнее ▾';
+});
+function renderTiles(s) {
+  const now = s.now;
+  let down = 0, warn = 0, blocked = 0;
+  $('#tiles').innerHTML = s.targets.map(t => {
+    const l = t.last;
+    const st = l ? l.status : 'none';
+    if (st === 'down') down++;
+    if (st === 'degraded') warn++;
+    if (st === 'blocked' || st === 'offline') blocked++;
+    const since = t.status_since ? fmtDur(now - t.status_since) : null;
+    const host = t.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    const extra = t.kind === 'search'
+      ? `<dt>Найдено</dt><dd>${l && l.results_count != null ? l.results_count : '—'}</dd>`
+      : `<dt>Размер</dt><dd>${bytes(l && l.size_bytes)}</dd>`;
+    const open = openTiles.has(t.name);
+    return `<article class="card tile ${st === 'down' ? 'is-down' : ''} ${open ? 'open' : ''}" data-name="${esc(t.name)}">
+      <a class="tile-name" href="${esc(t.url)}" target="_blank" rel="noopener" title="${esc(host)}">
+        <span class="swatch" style="background:${colorOf(t.name)}"></span>${esc(t.name)}
+        ${t.engine === 'browser' ? '<span class="muted" style="font-weight:400;font-size:12px;margin-left:auto" title="Проверяется настоящим браузером (Edge)">браузер</span>' : ''}</a>
+      <div>${chip(st)}${since ? ` <span class="muted" style="font-size:12.5px">· ${since}</span>` : ''}</div>
+      <div class="tile-row">
+        <div class="hero">${l && l.total_ms != null && st !== 'down' && st !== 'blocked' ? Math.round(l.total_ms) + '<small>мс</small>' : '—'}</div>
+        <div class="mini">uptime 24ч ${pct(t.uptime_24h)}${t.kind === 'search' && l && l.results_count != null ? `<br>найдено ${l.results_count}` : ''}</div>
+      </div>
+      <dl class="kv">
+        <dt>HTTP</dt><dd>${l && l.http_code ? l.http_code : '—'}</dd>
+        <dt>Uptime 24ч · 7д</dt><dd>${pct(t.uptime_24h)} · ${pct(t.uptime_7d)}</dd>
+        <dt>Uptime 30д</dt><dd>${pct(t.uptime_30d)}</dd>
+        <dt>Ср. · p95 (24ч)</dt><dd>${t.avg_ms_24h != null ? Math.round(t.avg_ms_24h) + ' · ' + ms(t.p95_ms_24h) : '—'}</dd>
+        ${extra}
+        ${l && l.load_ms != null ? `<dt>Полная загрузка</dt><dd>${ms(l.load_ms)}</dd>
+        <dt>Ресурсы · ошибки</dt><dd>${l.resources ?? '—'} · ${l.failed_resources ?? '—'}</dd>` : ''}
+        <dt>SSL ещё</dt><dd>${l && l.ssl_days_left != null ? Math.floor(l.ssl_days_left) + ' дн' : '—'}</dd>
+        <dt>Сбоев за 7д</dt><dd>${t.incidents_7d}</dd>
+        ${l && l.ip ? `<dt>IP</dt><dd>${esc(l.ip)}</dd>` : ''}
+      </dl>
+      ${l && l.error ? `<div class="err">${esc(l.error)}</div>` : ''}
+      <button class="more" type="button" aria-expanded="${open}">${open ? 'Скрыть ▴' : 'Подробнее ▾'}</button>
+    </article>`;
+  }).join('');
+
+  const ov = $('#overall');
+  if (down) ov.innerHTML = chip('down', `Не работает: ${down} из ${s.targets.length}`);
+  else if (warn) ov.innerHTML = chip('degraded', `Предупреждений: ${warn}`);
+  else if (blocked) ov.innerHTML = chip('blocked', `Нет данных по ${blocked} из ${s.targets.length}`);
+  else if (s.targets.some(t => t.last)) ov.innerHTML = chip('up', 'Все сайты работают');
+  else ov.innerHTML = chip('none', 'Ждём первые проверки');
+
+  const b = $('#stale');
+  // сравниваем с часами браузера: снимок на GitHub мог давно не обновляться
+  const newest = Math.max(0, ...s.targets.map(t => t.last ? t.last.ts : 0));
+  const clientNow = Date.now() / 1000;
+  if (newest && clientNow - newest > (s.stale_after || s.interval * 3)) {
+    b.innerHTML = `${chip('down', 'Мониторинг не присылает данные')} <span class="sub">— последняя проверка ${fmtDur(clientNow - newest)} назад. ${STATIC ? 'Компьютер мониторинга выключен или без интернета.' : 'Проверьте, запущен ли monitor.py.'}</span>`;
+    b.classList.add('show');
+  } else b.classList.remove('show');
+}
+
+// ---------------------------------------------------------------- график времени ответа
+function niceMax(v) {
+  if (!v) return 1000;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const k of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (k * p >= v) return k * p;
+  return 10 * p;
+}
+let chartData = null;
+// сколько пустых корзин подряд — это просто промежуток между редкими проверками, а не пропуск данных
+function gapBuckets(name, d) {
+  const t = summary && summary.targets.find(x => x.name === name);
+  const iv = t && t.interval_s || 60;
+  return iv > d.step ? Math.ceil(iv / d.step) - 1 : 0;
+}
+function renderLegend() {
+  $('#legend').innerHTML = targets.map(n =>
+    `<button data-n="${esc(n)}" aria-pressed="${!hidden.has(n)}"><span class="ln" style="background:${colorOf(n)}"></span>${esc(n)}</button>`).join('');
+}
+$('#legend').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const n = b.dataset.n;
+  hidden.has(n) ? hidden.delete(n) : hidden.add(n);
+  try { localStorage.setItem('mon.hidden', JSON.stringify([...hidden])); } catch (e) {}
+  renderLegend(); renderChart(chartData);
+});
+
+function renderChart(d) {
+  if (!d) return;
+  const el = $('#chart');
+  const W = el.clientWidth || 800, narrow = W < 500;
+  const H = narrow ? 220 : 280, m = { l: narrow ? 40 : 52, r: narrow ? 6 : 12, t: 10, b: 26 };
+  const n = d.buckets.length, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const M = METRICS[metric];
+  $('#chart-title').textContent = M.label;
+  const visible = targets.filter(t => !hidden.has(t) && d.series[t][metric].some(v => v != null));
+  let max = 0;
+  visible.forEach(t => d.series[t][metric].forEach(v => { if (v != null && v > max) max = v; }));
+  const ymax = niceMax(max * 1.08);
+  const x = i => m.l + (i + 0.5) / n * iw;
+  const y = v => m.t + ih - v / ymax * ih;
+  const withDate = hours > 24;
+
+  let g = '';
+  for (let k = 0; k <= 4; k++) {
+    const v = ymax * k / 4, yy = y(v);
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}" stroke="var(${k ? '--grid' : '--axis'})" stroke-width="1"/>`;
+    g += `<text x="${m.l - 8}" y="${yy + 4}" text-anchor="end">${M.axis(v)}</text>`;
+  }
+  const ticks = Math.max(2, Math.min(7, Math.floor(iw / 110)));
+  for (let k = 0; k < ticks; k++) {
+    const i = Math.round(k * (n - 1) / (ticks - 1));
+    g += `<text x="${x(i)}" y="${H - 6}" text-anchor="${k === 0 ? 'start' : k === ticks - 1 ? 'end' : 'middle'}">${fmtTime(d.buckets[i], withDate)}</text>`;
+  }
+  const slow = summary && summary.slow_ms;
+  if (metric === 'total' && slow && slow <= ymax) {
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(slow)}" y2="${y(slow)}" stroke="var(--critical)" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>`;
+    g += `<text x="${W - m.r}" y="${y(slow) - 5}" text-anchor="end">порог «медленно» ${ms(slow)}</text>`;
+  }
+  let paths = '';
+  visible.forEach(t => {
+    const vals = d.series[t][metric];
+    const bridge = gapBuckets(t, d);  // цели с редкими проверками: соединяем соседние точки
+    let p = '', pen = false, gap = 0;
+    vals.forEach((v, i) => {
+      if (v == null) { if (++gap > bridge) pen = false; return; }
+      p += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; gap = 0;
+    });
+    // одиночные точки между разрывами рисуем маркером, иначе их не видно
+    if (!bridge) vals.forEach((v, i) => {
+      if (v != null && vals[i - 1] == null && vals[i + 1] == null)
+        paths += `<circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="${colorOf(t)}"/>`;
+    });
+    paths += `<path d="${p}" fill="none" stroke="${colorOf(t)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(M.label)} по сайтам">
+    ${g}${paths}<g id="hover"></g>
+    <rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/></svg>`;
+
+  const hit = el.querySelector('#hit'), hov = el.querySelector('#hover');
+  hit.addEventListener('pointermove', e => {
+    const r = el.querySelector('svg').getBoundingClientRect();
+    const px = (e.clientX - r.left) * (W / r.width);
+    const i = Math.max(0, Math.min(n - 1, Math.floor((px - m.l) / iw * n)));
+    let dots = `<line x1="${x(i)}" x2="${x(i)}" y1="${m.t}" y2="${m.t + ih}" stroke="var(--axis)" stroke-width="1"/>`;
+    const rows = visible.map(t => ({ t, v: d.series[t][metric][i], dn: d.series[t].down[i] }))
+      .sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+    rows.forEach(r => {
+      if (r.v != null) dots += `<circle cx="${x(i)}" cy="${y(r.v)}" r="4" fill="${colorOf(r.t)}" stroke="var(--surface)" stroke-width="2"/>`;
+    });
+    hov.innerHTML = dots;
+    const end = d.buckets[i] + d.step;
+    showTip(`<div class="t">${fmtTime(d.buckets[i], withDate)} – ${fmtTime(end, withDate)}</div>` +
+      rows.map(r => `<div class="r"><span class="swatch" style="background:${colorOf(r.t)}"></span>${esc(r.t)}<b>${r.v != null ? M.fmt(r.v) : r.dn ? 'ошибка' : '—'}</b></div>`).join(''),
+      e.clientX, e.clientY);
+  });
+  hit.addEventListener('pointerleave', () => { hov.innerHTML = ''; hideTip(); });
+}
+
+// ---------------------------------------------------------------- полосы доступности
+function renderStrips(d) {
+  const withDate = hours > 24;
+  $('#strip-note').textContent = `одна ячейка = ${fmtDur(d.step)}`;
+  let html = '';
+  targets.forEach(t => {
+    const s = d.series[t];
+    let ok = 0, all = 0, carry = '', gap = 0;
+    const bridge = gapBuckets(t, d);
+    const cells = d.buckets.map((b, i) => {
+      const up = s.up[i], dg = s.degraded[i], dn = s.down[i], off = s.offline[i] + s.blocked[i];
+      ok += up + dg; all += up + dg + dn;
+      let cls = dn ? 'down' : dg ? 'degraded' : up ? 'up' : off ? 'offline' : '';
+      // между редкими проверками держим цвет последней проверки
+      if (cls) { carry = cls; gap = 0; } else if (carry && ++gap <= bridge && b < Date.now() / 1000) cls = carry;
+      return `<span class="${cls}" data-t="${esc(t)}" data-i="${i}"></span>`;
+    }).join('');
+    html += `<div class="strip-name"><span class="swatch" style="display:inline-block;margin-right:6px;background:${colorOf(t)}"></span>${esc(t)}</div>
+      <div class="strip">${cells}</div><div class="strip-pct">${all ? pct(100 * ok / all) : '—'}</div>`;
+  });
+  html += `<div class="axis-row"><span>${fmtTime(d.start, withDate)}</span><span>${fmtTime(d.end, withDate)}</span></div>`;
+  $('#strips').innerHTML = html;
+}
+$('#strips').addEventListener('pointerover', e => {
+  const c = e.target.closest('.strip span'); if (!c || !chartData) return;
+  const d = chartData, i = +c.dataset.i, s = d.series[c.dataset.t], wd = hours > 24;
+  const rows = [['up', 'Успешно', s.up[i]], ['degraded', 'С предупреждением', s.degraded[i]], ['down', 'С ошибкой', s.down[i]], ['offline', 'Монитор офлайн', s.offline[i]], ['blocked', 'Заблокирован WAF', s.blocked[i]]]
+    .filter(r => r[2]);
+  showTip(`<div class="t">${esc(c.dataset.t)} · ${fmtTime(d.buckets[i], wd)} – ${fmtTime(d.buckets[i] + d.step, wd)}</div>` +
+    (rows.length ? rows.map(r => `<div class="r">${chip(r[0], r[1])}<b>${r[2]}</b></div>`).join('') : '<div class="muted">Нет проверок</div>') +
+    (s.total[i] != null ? `<div class="r muted">Среднее время<b>${ms(s.total[i])}</b></div>` : ''),
+    e.clientX, e.clientY);
+});
+$('#strips').addEventListener('pointermove', e => { if (tip.style.display === 'block') showTip(tip.innerHTML, e.clientX, e.clientY); });
+$('#strips').addEventListener('pointerleave', hideTip);
+
+// ---------------------------------------------------------------- фазы запроса
+const PHASES = [['dns_ms', 'DNS', '--p1'], ['connect_ms', 'TCP-соединение', '--p2'], ['tls_ms', 'TLS', '--p3'],
+  ['ttfb_ms', 'Ожидание сервера', '--p4'], ['download_ms', 'Загрузка', '--p5']];
+function renderPhases(s) {
+  const rows = s.targets.filter(t => t.last && t.last.total_ms != null);
+  if (!rows.length) { $('#phases').innerHTML = '<div class="empty">Нет данных</div>'; return; }
+  const max = Math.max(...rows.map(t => PHASES.reduce((a, p) => a + (t.last[p[0]] || 0), 0)));
+  $('#phases').innerHTML = rows.map(t => {
+    const sum = PHASES.reduce((a, p) => a + (t.last[p[0]] || 0), 0);
+    const segs = PHASES.filter(p => t.last[p[0]] > 0).map(p =>
+      `<span style="width:${t.last[p[0]] / max * 100}%;background:var(${p[2]})" data-tip="${esc(p[1])}: ${ms(t.last[p[0]])}"></span>`).join('');
+    return `<div class="strip-name">${esc(t.name)}</div><div class="pbar">${segs}</div><div class="strip-pct">${ms(sum)}</div>`;
+  }).join('');
+}
+$('#phases').addEventListener('pointermove', e => {
+  const c = e.target.closest('[data-tip]');
+  c ? showTip(esc(c.dataset.tip), e.clientX, e.clientY) : hideTip();
+});
+$('#phases').addEventListener('pointerleave', hideTip);
+
+// ---------------------------------------------------------------- таблицы
+function renderEvents(list) {
+  if (!list.length) { $('#events').innerHTML = '<tr><td class="empty">Событий пока нет — это хорошо</td></tr>'; return; }
+  $('#events').innerHTML = `<tr><th>Время</th><th>Сайт</th><th>Событие</th><th>Подробности</th></tr>` +
+    list.map(e => {
+      const [st, label] = EVENT[e.type] || ['none', e.type];
+      return `<tr><td class="nowrap">${fmtTime(e.ts, true)}</td><td class="nowrap">${esc(e.target === 'monitor' ? 'Монитор' : e.target)}</td>
+        <td>${chip(st, label)}</td><td>${esc(e.message)}</td></tr>`;
+    }).join('');
+}
+function renderChecks(list) {
+  if (!list.length) { $('#checks').innerHTML = '<tr><td class="empty">Нет данных</td></tr>'; return; }
+  $('#checks').innerHTML = `<tr><th>Время</th><th>Сайт</th><th>Статус</th><th class="num">HTTP</th><th class="num">Всего</th>
+      <th class="num">Сервер</th><th>Ошибка</th></tr>` +
+    list.map(c => `<tr><td class="nowrap">${fmtTime(c.ts, true)}</td><td class="nowrap">${esc(c.target)}</td>
+      <td>${chip(c.status, STATUS[c.status] ? STATUS[c.status][1] : c.status)}</td>
+      <td class="num">${c.http_code || '—'}</td><td class="num">${ms(c.total_ms)}</td><td class="num">${ms(c.ttfb_ms)}</td>
+      <td>${esc(c.error || '')}${c.retried ? ' <span class="muted">(после повтора)</span>' : ''}</td></tr>`).join('');
+}
+
+// ---------------------------------------------------------------- загрузка
+// На GitHub Pages (MON_STATIC) данные — JSON-снимки в ветке data, иначе — живой API этого компьютера.
+const STATIC = window.MON_STATIC || null;
+const getJSON = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+const staticJSON = name => getJSON(`${STATIC.base}/${name}?t=${Math.floor(Date.now() / 60000)}`);
+async function load() {
+  try {
+    const f = $('#filter').value;
+    const [s, d, ev, ch] = STATIC
+      ? await Promise.all([staticJSON('summary.json'), staticJSON(`series_${hours}.json`), staticJSON('events.json'),
+          staticJSON('checks.json').then(list => list.filter(c => !f || c.target === f).slice(0, 60))])
+      : await Promise.all([
+          getJSON('/api/summary'), getJSON('/api/series?hours=' + hours), getJSON('/api/events?limit=50'),
+          getJSON('/api/checks?limit=60' + (f ? '&target=' + encodeURIComponent(f) : '')),
+        ]);
+    summary = s; chartData = d;
+    if (!targets.length) {
+      targets = s.targets.map(t => t.name);
+      $('#filter').insertAdjacentHTML('beforeend', targets.map(t => `<option>${esc(t)}</option>`).join(''));
+    }
+    renderTiles(s); renderLegend(); renderChart(d); renderStrips(d); renderPhases(s); renderEvents(ev); renderChecks(ch);
+    $('#updated').textContent = STATIC
+      ? `данные на ${fmtTime(s.now)} · обновляются раз в 5 мин`
+      : 'обновлено ' + new Date().toLocaleTimeString('ru-RU');
+  } catch (e) {
+    $('#updated').textContent = STATIC ? 'не удалось загрузить данные' : 'нет связи с сервером дашборда';
+  }
+}
+function setRange(h) {
+  hours = h;
+  try { localStorage.setItem('mon.hours', h); } catch (e) {}
+  document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.h === h));
+  $('#csv').href = '/export.csv?hours=' + h;
+  load();
+}
+if (STATIC) $('#csv').style.display = 'none';
+$('#range').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setRange(+b.dataset.h); });
+$('#filter').addEventListener('change', load);
+$('#metric').innerHTML = Object.entries(METRICS).map(([k, m]) => `<option value="${k}">${esc(m.label)}</option>`).join('');
+$('#metric').value = metric;
+$('#metric').addEventListener('change', e => {
+  metric = e.target.value;
+  try { localStorage.setItem('mon.metric', metric); } catch (e) {}
+  renderChart(chartData);
+});
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => renderChart(chartData), 150); });
+setRange(hours);
+setInterval(load, 30000);
+</script>
+</body>
+</html>
